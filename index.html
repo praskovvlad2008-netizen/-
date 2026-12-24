@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Хрононавты — карта приключений</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, sans-serif;
+    background: #0f0a1c;
+    color: #fff;
+    display: flex;
+    justify-content: center;
+    overflow-x: hidden;
+  }
+  .app {
+    width: 100%;
+    max-width: 480px;
+    min-height: 100vh;
+    position: relative;
+    overflow: hidden;
+    background:
+      linear-gradient(180deg,
+        #8fd4f5 0%, #b8e6fa 10%, #6ba84a 16%,
+        #5a9a3e 40%, #4a8a34 70%, #3a7a2a 100%);
+  }
+  .hills {
+    position: absolute; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(ellipse 65% 16% at 25% 26%, #5d9e3f 0%, transparent 70%),
+      radial-gradient(70% 18% at 75% 42%, #6cb34a 0%, transparent 70%),
+      radial-gradient(ellipse 60% 14% at 35% 60%, #7bc455 0%, transparent 70%),
+      radial-gradient(ellipse 80% 22% at 55% 82%, #4a8a34 0%, transparent 80%);
+  }
+  .lake {
+    position: absolute;
+    right: -30px; top: 50%;
+    width: 210px; height: 120px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at 40% 40%, #7fd4f0 0%, #3aa0c4 65%, #2a7a9a 100%);
+    box-shadow: inset 0 6px 14px rgba(255,255,255,.35), 0 8px 20px rgba(0,0,0,.25);
+    z-index: 0;
+  }
+  .decor { position: absolute; pointer-events: none; z-index: 1; }
+  .decor .emoji { display: block; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); }
+
+  .castle-cloud {
+    right: -10px; top: 110px;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .castle-cloud .emoji { font-size: 56px; animation: float 4s ease-in-out infinite; }
+  .castle-cloud .clouds { font-size: 30px; margin-top: -18px; letter-spacing: -8px; opacity: .9; }
+  .castle-cloud .label {
+    margin-top: -6px; background: #e05a1a; border: 2px solid #fff;
+    border-radius: 8px; padding: 2px 8px; font-size: 10px; font-weight: 800;
+    box-shadow: 0 3px 6px rgba(0,0,0,.35);
+  }
+
+  .pyramids {
+    left: 4px; top: 165px;
+    display: flex; align-items: flex-end;
+  }
+  .pyramids .emoji { font-size: 48px; }
+  .pyramids .emoji:last-child { font-size: 36px; margin-left: -14px; opacity: .85; }
+
+  .dragon {
+    right: 12px; top: 330px;
+    font-size: 46px;
+    animation: float 5s ease-in-out infinite;
+  }
+  .tree { font-size: 42px; }
+  .tree.t1 { left: 5%;  top: 300px; }
+  .tree.t2 { right: 8%; top: 470px; font-size: 38px; }
+  .tree.t3 { left: 12%; top: 610px; font-size: 34px; }
+  .tree.t4 { right: 14%; top: 700px; font-size: 40px; }
+  .tree.t5 { left: 6%;  top: 800px; }
+  .bush { font-size: 26px; opacity: .9; }
+  .bush.b1 { left: 28%; top: 360px; }
+  .bush.b2 { right: 26%; top: 540px; }
+  .bush.b3 { left: 34%; top: 690px; }
+  .bush.b4 { right: 18%; top: 830px; }
+  .chest { left: 10px; bottom: 110px; font-size: 44px; }
+  .compass { right: 12px; bottom: 110px; font-size: 38px; opacity: .9; }
+
+  .topbar {
+    position: relative; z-index: 10;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 14px;
+    background: rgba(0,0,0,.35);
+    backdrop-filter: blur(4px);
+    font-weight: 700; font-size: 15px;
+  }
+  .topbar .stars { color: #f5d488; }
+
+  .map { position: relative; z-index: 2; height: 940px; }
+  .trail-svg {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    z-index: 1; pointer-events: none;
+  }
+
+  .node {
+    position: absolute;
+    width: 68px; height: 68px;
+    border-radius: 50%;
+    border: 4px solid #fff;
+    background: linear-gradient(180deg, #d8d8e0, #8a8a9a);
+    box-shadow: 0 6px 0 #5a5a6a, 0 10px 18px rgba(0,0,0,.35);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    cursor: pointer;
+    transition: transform .15s;
+    font-weight: 800;
+    z-index: 3;
+  }
+  .node:active { transform: translateY(4px); }
+  .node .num { font-size: 17px; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+  .node .ic { font-size: 22px; line-height: 1; }
+
+  .node.done {
+    background: linear-gradient(180deg, #ffe07a, #d4a020);
+    box-shadow: 0 6px 0 #9a6a10, 0 10px 18px rgba(0,0,0,.35);
+  }
+  .node.current {
+    width: 78px; height: 78px;
+    background: linear-gradient(180deg, #8fe0a8, #3aa05a);
+    box-shadow: 0 6px 0 #1f6a35, 0 0 0 6px rgba(143,224,168,.35), 0 10px 22px rgba(0,0,0,.4);
+    animation: bob 1.6s ease-in-out infinite;
+  }
+  .node.locked {
+    background: linear-gradient(180deg, #9a9aac, #5a5a6c);
+    opacity: .82; cursor: not-allowed;
+  }
+  .node.locked .ic { filter: grayscale(.5) brightness(.8); }
+
+  .player {
+    position: absolute; z-index: 8;
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffe07a, #e05a8a);
+    border: 4px solid #fff;
+    box-shadow: 0 6px 0 rgba(0,0,0,.25), 0 10px 20px rgba(0,0,0,.4);
+    display: grid; place-items: center;
+    font-size: 32px;
+    pointer-events: none;
+    animation: bob 1.6s ease-in-out infinite;
+    transition: left .6s cubic-bezier(.34,1.56,.64,1), top .6s cubic-bezier(.34,1.56,.64,1);
+  }
+
+  .quiz {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(10,8,20,.88);
+    backdrop-filter: blur(6px);
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px; overflow-y: auto;
+  }
+  .card {
+    width: 100%; max-width: 460px;
+    background: linear-gradient(180deg, #2a1f4a, #1a1228);
+    border: 2px solid rgba(245,212,136,.4);
+    border-radius: 24px;
+    padding: 22px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.6);
+    animation: pop .3s ease;
+  }
+  .head {
+    display: flex; justify-content: space-between;
+    font-size: 13px; color: #f5d488;
+    margin-bottom: 12px; font-weight: 700;
+  }
+  .card h2 { font-size: 19px; line-height: 1.4; margin-bottom: 16px; }
+  .answer {
+    display: block; width: 100%;
+    padding: 15px; margin: 8px 0;
+    border-radius: 14px;
+    border: 2px solid #c99a3a;
+    background: rgba(58,47,26,.9);
+    color: #f5d488;
+    font-size: 16px; font-weight: 600;
+    text-align: left; cursor: pointer;
+    transition: .15s;
+  }
+  .answer:hover:not(:disabled) { background: #4d3f22; transform: translateX(4px); }
+  .answer:disabled { cursor: default; }
+  .answer.correct { background: #1f4a2e; border-color: #4aa96c; color: #8fe0a8; }
+  .answer.wrong   { background: #4a1f1f; border-color: #c0392b; color: #ff9b9b; }
+  .back {
+    margin-top: 16px; width: 100%;
+    padding: 13px; border-radius: 14px;
+    border: 1px solid rgba(255,255,255,.2);
+    background: rgba(255,255,255,.1);
+    color: #fff; font-size: 15px; font-weight: 700;
+    cursor: pointer;
+  }
+
+  @keyframes bob   { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  @keyframes pop   { from { transform: scale(.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+
+<script>
+const LEVELS = [
+  { name: "Египет", icon: "🔺", questions: [
+    { q: "Что строили в Древнем Египте?", right: "Пирамиды", options: ["Колизей", "Замки"] },
+    { q: "На чём писали египтяне?", right: "На папирусе", options: ["На бересте", "На стекле"] },
+    { q: "Кто правил Египтом?", right: "Фараон", options: ["Рыцарь", "Император"] }
+  ]},
+  { name: "Греция", icon: "🏛️", questions: [
+    { q: "Где придумали Олимпийские игры?", right: "В Древней Греции", options: ["В Риме", "В Египте"] },
+    { q: "Храм богини Афины?", right: "Парфенон", options: ["Колизей", "Собор"] },
+    { q: "Верховный бог греков?", right: "Зевс", options: ["Ра", "Тор"] }
+  ]},
+  { name: "Рим", icon: "⚔️", questions: [
+    { q: "Амфитеатр в Риме?", right: "Колизей", options: ["Парфенон", "Акрополь"] },
+    { q: "Кто сражался на арене?", right: "Гладиаторы", options: ["Рыцари", "Фараоны"] },
+    { q: "Что строили римляне?", right: "Дороги", options: ["Пирамиды", "Замки"] }
+  ]},
+  { name: "Рыцари", icon: "🏰", questions: [
+    { q: "Кто жил в замке?", right: "Рыцарь", options: ["Фараон", "Легионер"] },
+    { q: "Чем окружали замки?", right: "Рвом", options: ["Пирамидами", "Стадионом"] },
+    { q: "Кто переписывал книги?", right: "Монахи", options: ["Рыцари", "Крестьяне"] }
+  ]},
+  { name: "Русь", icon: "🕍", questions: [
+    { q: "На чём писали на Руси?", right: "На бересте", options: ["На папирусе", "На стекле"] },
+    { q: "Что созывало людей?", right: "Колокол", options: ["Барабан", "Труба"] },
+    { q: "Как назывались корабли?", right: "Ладьи", options: ["Каравеллы", "Галеры"] }
+  ]},
+  { name: "Восток", icon: "🐉", questions: [
+    { q: "Где придумали шёлк?", right: "В Китае", options: ["В Египте", "В Риме"] },
+    { q: "Как называется стена в Китае?", right: "Великая стена", options: ["Кремлёвская", "Берлинская"] },
+    { q: "Кто правил Китаем?", right: "Император", options: ["Фараон", "Король"] }
+  ]},
+  { name: "Америка", icon: "🏹", questions: [
+    { q: "Кто жил в Америке?", right: "Индейцы", options: ["Рыцари", "Викинги"] },
+    { q: "Что строили индейцы?", right: "Пирамиды", options: ["Замки", "Колизей"] },
+    { q: "Вождь племени?", right: "Вождь", options: ["Король", "Император"] }
+  ]},
+  { name: "Космос", icon: "🚀", questions: [
+    { q: "Кто первым полетел в космос?", right: "Гагарин", options: ["Ньютон", "Эйнштейн"] },
+    { q: "Наша галактика?", right: "Млечный Путь", options: ["Андромеда", "Медведица"] },
+    { q: "Ближайшая звезда?", right: "Солнце", options: ["Сириус", "Полярная"] }
+  ]},
+  { name: "Будущее", icon: "🤖", questions: [
+    { q: "Что помогает роботам?", right: "Программы", options: ["Книги", "Кисти"] },
+    { q: "Наука о компьютерах?", right: "Информатика", options: ["Биология", "Астрономия"] },
+    { q: "Что нужно для полёта на Марс?", right: "Ракета", options: ["Поезд", "Корабль"] }
+  ]},
+  { name: "Финал", icon: "👑", questions: [
+    { q: "Учёный, изучающий историю?", right: "Историк", options: ["Химик", "Физик"] },
+    { q: "Что помогает узнать прошлое?", right: "Археология", options: ["Астрономия", "Ботаника"] },
+    { q: "Где хранят древние вещи?", right: "В музее", options: ["В школе", "В театре"] }
+  ]}
+];
+
+const POS = [
+  { x: 76, y: 92 }, { x: 28, y: 84 }, { x: 68, y: 76 }, { x: 38, y: 68 },
+  { x: 74, y: 60 }, { x: 26, y: 52 }, { x: 62, y: 44 }, { x: 28, y: 36 },
+  { x: 70, y: 28 }, { x: 40, y: 18 }
+];
+
+let stars = [];
+let levelIndex = 0;
+let qIndex = 0;
+let errors = 0;
+
+function renderMap() {
+  const app = document.getElementById("app");
+
+  let current = 0;
+  while (current < LEVELS.length && (stars[current] || 0) > 0) current++;
+  if (current >= LEVELS.length) current = LEVELS.length - 1;
+
+  const total = stars.reduce((a, b) => a + (b || 0), 0);
+  const curPos = POS[current];
+
+  app.innerHTML = `
+    <div class="hills"></div>
+    <div class="lake"></div>
+
+    <div class="decor castle-cloud">
+      <span class="emoji">🏰</span>
+      <span class="clouds">☁️☁️</span>
+      <span class="label">ЗАКРЫТО</span>
+    </div>
+    <div class="decor pyramids">
+      <span class="emoji">🔺</span>
+      <span class="emoji">🔺</span>
+    </div>
+    <div class="decor dragon">🐉</div>
+
+    <div class="decor tree t1">🌳</div>
+    <div class="decor tree t2">🌲</div>
+    <div class="decor tree t3">🌳</div>
+    <div class="decor tree t4">🌲</div>
+    <div class="decor tree t5">🌳</div>
+
+    <div class="decor bush b1">🌿</div>
+    <div class="decor bush b2">🌿</div>
+    <div class="decor bush b3">🌿</div>
+    <div class="decor bush b4">🌿</div>
+
+    <div class="decor chest">🧰</div>
+    <div class="decor compass">🧭</div>
+
+    <div class="topbar">
+      <span>игра</span>
+      <span class="stars">⭐ ${total} / ${LEVELS.length * 3}</span>
+    </div>
+
+    <div class="map">
+      <svg class="trail-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <path d="M 76 92 L 28 84 L 68 76 L 38 68 L 74 60 L 26 52 L 62 44 L 28 36 L 70 28 L 40 18"
+              fill="none" stroke="#d8c89a" stroke-width="2.6"
+              stroke-linecap="round" stroke-linejoin="round"
+              stroke-dasharray="0.1 3.2" opacity=".95"/>
+        <path d="M 76 92 L 28 84 L 68 76 L 38 68 L 74 60 L 26 52 L 62 44 L 28 36 L 70 28 L 40 18"
+              fill="none" stroke="#b8a878" stroke-width="1.2"
+              stroke-linecap="round" stroke-linejoin="round"
+              stroke-dasharray="0.1 3.2" opacity=".75"/>
+      </svg>
+
+      ${LEVELS.map((lv, i) => {
+        const p = POS[i];
+        const got = stars[i] || 0;
+        const done = got > 0;
+        const isCur = i === current;
+        const locked = i > current;
+        const size = isCur ? 78 : 68;
+
+        return `
+          <button class="node ${done ? "done" : ""} ${isCur ? "current" : ""} ${locked ? "locked" : ""}"
+                  style="left:calc(${p.x}% - ${size / 2}px); top:calc(${p.y}% - ${size / 2}px);"
+                  onclick="${locked ? "" : `startLevel(${i})`}">
+            <span class="num">${i + 1}</span>
+            <span class="ic">${locked ? "🔒" : lv.icon}</span>
+          </button>`;
+      }).join("")}
+
+      <div class="player"
+           style="left:calc(${curPos.x}% - 78px); top:calc(${curPos.y}% - 40px);">
+        🧭
+      </div>
+    </div>`;
+}
+
+function startLevel(i) {
+  levelIndex = i;
+  qIndex = 0;
+  errors = 0;
+  showQuestion();
+}
+
+function showQuestion() {
+  const app = document.getElementById("app");
+  const lv = LEVELS[levelIndex];
+  const item = lv.questions[qIndex];
+
+  const answers = [item.right, ...item.options];
+  for (let k = answers.length - 1; k > 0; k--) {
+    const j = Math.floor(Math.random() * (k + 1));
+    [answers[k], answers[j]] = [answers[j], answers[k]];
+  }
+
+  app.innerHTML = `
+    <div class="quiz">
+      <div class="card">
+        <div class="head">
+          <span>${lv.name}</span>
+          <span>${qIndex + 1} / ${lv.questions.length}</span>
+        </div>
+        <h2>${item.q}</h2>
+        ${answers.map(a =>
+          `<button class="answer" onclick="answer('${a.replace(/'/g, "\\'")}')">${a}</button>`
+        ).join("")}
+        <button class="back" onclick="renderMap()">← К карте</button>
+      </div>
+    </div>`;
+}
+
+function answer(chosen) {
+  const lv = LEVELS[levelIndex];
+  const item = lv.questions[qIndex];
+  const buttons = document.querySelectorAll(".answer");
+  buttons.forEach(b => b.disabled = true);
+
+  if (chosen === item.right) {
+    buttons.forEach(b => {
+      if (b.textContent.trim() === item.right) b.classList.add("correct");
+    });
+    setTimeout(nextQuestion, 600);
+  } else {
+    errors++;
+    buttons.forEach(b => {
+      if (b.textContent.trim() === item.right) b.classList.add("correct");
+      if (b.textContent.trim() === chosen) b.classList.add("wrong");
+    });
+    setTimeout(nextQuestion, 1200);
+  }
+}
+
+function nextQuestion() {
+  qIndex++;
+  if (qIndex >= LEVELS[levelIndex].questions.length) {
+    finishLevel();
+  } else {
+    showQuestion();
+  }
+}
+
+function finishLevel() {
+  let got = errors === 0 ? 3 : errors === 1 ? 2 : 1;
+  if (got > (stars[levelIndex] || 0)) {
+    stars[levelIndex] = got;
+  }
+
+  if (levelIndex === LEVELS.length - 1) {
+    const app = document.getElementById("app");
+    const total = stars.reduce((a, b) => a + (b || 0), 0);
+    app.innerHTML = `
+      <div class="quiz">
+        <div class="card" style="text-align:center">
+          <div style="font-size:64px">🥧</div>
+          <h2 style="margin-top:10px">Молодец, возьми с полки пирожок!</h2>
+          <p style="color:#aaa;margin-top:8px">
+            Ты прошёл все ${LEVELS.length} уровней и собрал ${total} из ${LEVELS.length * 3} звёзд.
+          </p>
+          <button class="back" onclick="renderMap()">← К карте</button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  renderMap();
+}
+
+renderMap();
+</script>
+</body>
+</html>
